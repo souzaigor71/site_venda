@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot com Histórico Persistente</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            padding: 20px 0;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+            flex: 1;
+            height: 700px;
+        }
+
+        .sidebar {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .conversation-item {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid #2196f3;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .conversation-item:hover {
+            background: #e3f2fd;
+            transform: translateX(5px);
+            box-shadow: 0 4px 15px rgba(33, 150, 243, 0.2);
+        }
+
+        .conversation-item.active {
+            background: #2196f3;
+            color: white;
+            border-left-color: #1976d2;
+        }
+
+        .conversation-date {
+            font-size: 0.9rem;
+            opacity: 0.7;
+            margin-bottom: 5px;
+        }
+
+        .conversation-preview {
+            font-size: 0.95rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .chatbot-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            overflow: hidden;
+        }
+
+        .chatbot-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .chatbot-title {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: #2196f3;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #1976d2;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(33, 150, 243, 0.3);
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #d32f2f;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(244, 67, 54, 0.3);
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #388e3c;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        #mcontext {
+            width: 100%;
+            height: calc(100% - 80px);
+            border-radius: 10px;
+            overflow: hidden;
+            background: #fafafa;
+            border: 2px solid #e0e0e0;
+        }
+
+        .stats {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(33, 150, 243, 0.1);
+            border-radius: 10px;
+            border: 1px solid rgba(33, 150, 243, 0.2);
+        }
+
+        .stats h4 {
+            color: #1976d2;
+            margin-bottom: 10px;
+        }
+
+        .stats p {
+            margin: 5px 0;
+            font-size: 0.9rem;
+        }
+
+        .no-conversations {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            padding: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            
+            .sidebar {
+                order: 2;
+                max-height: 300px;
+            }
+            
+            .chatbot-container {
+                order: 1;
+                height: 500px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .icon {
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Chatbot Inteligente</h1>
+            <p>Suas conversas são salvas automaticamente e permanecem disponíveis mesmo após recarregar a página</p>
+        </div>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <h3><span class="icon">💬</span>Histórico de Conversas</h3>
+                <div class="controls" style="margin-bottom: 15px;">
+                    <button class="btn btn-success" onclick="saveCurrentConversation()">
+                        <span class="icon">💾</span>Salvar Conversa
+                    </button>
+                    <button class="btn btn-danger" onclick="clearAllConversations()">
+                        <span class="icon">🗑️</span>Limpar Tudo
+                    </button>
+                </div>
+                <div id="conversationsList">
+                    <div class="no-conversations">
+                        Nenhuma conversa salva ainda.<br>
+                        Inicie uma conversa e clique em "Salvar Conversa" para mantê-la no histórico.
+                    </div>
+                </div>
+                <div class="stats">
+                    <h4><span class="icon">📊</span>Estatísticas</h4>
+                    <p>Total de conversas: <span id="totalConversations">0</span></p>
+                    <p>Última conversa: <span id="lastConversation">Nunca</span></p>
+                    <p>Dados salvos: <span id="storageSize">0 KB</span></p>
+                </div>
+            </div>
+
+            <div class="chatbot-container">
+                <div class="chatbot-header">
+                    <div class="chatbot-title">
+                        <span class="icon">🚀</span>Chat em Tempo Real
+                    </div>
+                    <div class="controls">
+                        <button class="btn btn-primary" onclick="reloadChatbot()">
+                            <span class="icon">🔄</span>Recarregar
+                        </button>
+                    </div>
+                </div>
+                <div class="loading" id="loading">
+                    <span class="icon">⏳</span>Carregando chatbot...
+                </div>
+                <div id="mcontext"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script do chatbot -->
+    <script mode="embed" isolate="true" themecolor="#2196f3" header="off" accentcolor="#000000" textcolor="white" id="webchat" src="https://cdn.machaao.com/prod/web/js/embed.js" type="text/javascript" mkey="NmU5M2RlMzAtNzIyYi0xMWYwLWJiNzQtYTEyYTAwYjg2Njhk" style="min-height: 480px"></script>
+
+    <script>
+        // Sistema de gerenciamento de conversas
+        class ConversationManager {
+            constructor() {
+                this.storageKey = 'chatbot_conversations';
+                this.currentConversationId = null;
+                this.init();
+            }
+
+            init() {
+                this.loadConversations();
+                this.updateStats();
+                this.setupAutoSave();
+                
+                // Aguarda o carregamento do chatbot
+                setTimeout(() => {
+                    this.monitorChatbot();
+                }, 3000);
+            }
+
+            setupAutoSave() {
+                // Auto-salva a cada 30 segundos se houver atividade
+                setInterval(() => {
+                    this.autoSaveCurrentConversation();
+                }, 30000);
+
+                // Salva antes de sair da página
+                window.addEventListener('beforeunload', () => {
+                    this.autoSaveCurrentConversation();
+                });
+
+                // Salva quando a página perde o foco
+                window.addEventListener('blur', () => {
+                    this.autoSaveCurrentConversation();
+                });
+            }
+
+            monitorChatbot() {
+                const chatContainer = document.getElementById('mcontext');
+                if (chatContainer) {
+                    // Observa mudanças no conteúdo do chat
+                    const observer = new MutationObserver((mutations) => {
+                        this.onChatActivity();
+                    });
+                    
+                    observer.observe(chatContainer, {
+                        childList: true,
+                        subtree: true,
+                        characterData: true
+                    });
+                }
+            }
+
+            onChatActivity() {
+                // Marca que houve atividade recente
+                this.lastActivity = Date.now();
+            }
+
+            getConversations() {
+                const stored = localStorage.getItem(this.storageKey);
+                return stored ? JSON.parse(stored) : [];
+            }
+
+            saveConversations(conversations) {
+                localStorage.setItem(this.storageKey, JSON.stringify(conversations));
+                this.updateStats();
+            }
+
+            saveCurrentConversation() {
+                const chatContent = this.extractChatContent();
+                if (!chatContent || chatContent.trim().length < 10) {
+                    alert('Não há conteúdo suficiente para salvar. Inicie uma conversa primeiro.');
+                    return;
+                }
+
+                const conversations = this.getConversations();
+                const conversationId = 'conv_' + Date.now();
+                
+                const conversation = {
+                    id: conversationId,
+                    timestamp: new Date().toISOString(),
+                    content: chatContent,
+                    preview: this.generatePreview(chatContent),
+                    messageCount: this.countMessages(chatContent)
+                };
+
+                conversations.unshift(conversation);
+                
+                // Mantém apenas as últimas 50 conversas
+                if (conversations.length > 50) {
+                    conversations.splice(50);
+                }
+
+                this.saveConversations(conversations);
+                this.loadConversations();
+                
+                // Feedback visual
+                this.showNotification('Conversa salva com sucesso!', 'success');
+            }
+
+            autoSaveCurrentConversation() {
+                // Só auto-salva se houve atividade recente (últimos 5 minutos)
+                if (this.lastActivity && (Date.now() - this.lastActivity) < 300000) {
+                    const chatContent = this.extractChatContent();
+                    if (chatContent && chatContent.trim().length > 50) {
+                        const conversations = this.getConversations();
+                        
+                        // Verifica se já existe uma auto-save recente
+                        const lastAutoSave = conversations.find(c => c.id === 'autosave');
+                        
+                        const conversation = {
+                            id: 'autosave',
+                            timestamp: new Date().toISOString(),
+                            content: chatContent,
+                            preview: '🔄 Auto-save: ' + this.generatePreview(chatContent),
+                            messageCount: this.countMessages(chatContent),
+                            isAutoSave: true
+                        };
+
+                        if (lastAutoSave) {
+                            // Atualiza o auto-save existente
+                            const index = conversations.findIndex(c => c.id === 'autosave');
+                            conversations[index] = conversation;
+                        } else {
+                            // Adiciona novo auto-save
+                            conversations.unshift(conversation);
+                        }
+
+                        this.saveConversations(conversations);
+                        this.loadConversations();
+                    }
+                }
+            }
+
+            extractChatContent() {
+                const chatContainer = document.getElementById('mcontext');
+                if (!chatContainer) return '';
+
+                // Tenta extrair o conteúdo do chat de diferentes formas
+                const textContent = chatContainer.textContent || chatContainer.innerText || '';
+                const htmlContent = chatContainer.innerHTML;
+                
+                // Retorna o conteúdo mais rico disponível
+                return htmlContent.length > textContent.length ? htmlContent : textContent;
+            }
+
+            generatePreview(content) {
+                const textContent = content.replace(/<[^>]*>/g, '').trim();
+                return textContent.length > 100 ? 
+                    textContent.substring(0, 100) + '...' : 
+                    textContent || 'Conversa sem texto visível';
+            }
+
+            countMessages(content) {
+                // Tenta contar mensagens de diferentes formas
+                const htmlMatches = content.match(/<div|<p|<span/gi);
+                const textLines = content.split('\n').filter(line => line.trim().length > 0);
+                
+                return Math.max(htmlMatches ? htmlMatches.length : 0, textLines.length, 1);
+            }
+
+            loadConversations() {
+                const conversations = this.getConversations();
+                const container = document.getElementById('conversationsList');
+                
+                if (conversations.length === 0) {
+                    container.innerHTML = `
+                        <div class="no-conversations">
+                            Nenhuma conversa salva ainda.<br>
+                            Inicie uma conversa e clique em "Salvar Conversa" para mantê-la no histórico.
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = conversations.map(conv => `
+                    <div class="conversation-item" onclick="conversationManager.viewConversation('${conv.id}')" data-id="${conv.id}">
+                        <div class="conversation-date">
+                            ${conv.isAutoSave ? '🔄 Auto-save - ' : ''}${new Date(conv.timestamp).toLocaleString('pt-BR')}
+                            <span style="float: right;">
+                                <button class="btn btn-danger" style="padding: 2px 6px; font-size: 0.8rem;" onclick="event.stopPropagation(); conversationManager.deleteConversation('${conv.id}')">🗑️</button>
+                            </span>
+                        </div>
+                        <div class="conversation-preview">${conv.preview}</div>
+                        <div style="font-size: 0.8rem; opacity: 0.6; margin-top: 5px;">
+                            📝 ${conv.messageCount} mensagens
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            viewConversation(conversationId) {
+                const conversations = this.getConversations();
+                const conversation = conversations.find(c => c.id === conversationId);
+                
+                if (conversation) {
+                    // Mostra o conteúdo da conversa em uma janela modal ou área separada
+                    this.showConversationModal(conversation);
+                }
+            }
+
+            showConversationModal(conversation) {
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0,0,0,0.8);
+                    z-index: 10000;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 20px;
+                `;
+                
+                modal.innerHTML = `
+                    <div style="background: white; border-radius: 15px; padding: 30px; max-width: 80%; max-height: 80%; overflow-y: auto; position: relative;">
+                        <button onclick="this.parentElement.parentElement.remove()" style="position: absolute; top: 15px; right: 15px; background: #f44336; color: white; border: none; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 18px;">×</button>
+                        <h3 style="margin-bottom: 15px; color: #333;">
+                            📅 Conversa de ${new Date(conversation.timestamp).toLocaleString('pt-BR')}
+                            ${conversation.isAutoSave ? '<span style="color: #ff9800;"> (Auto-save)</span>' : ''}
+                        </h3>
+                        <div style="border: 1px solid #ddd; border-radius: 10px; padding: 20px; background: #f9f9f9; max-height: 400px; overflow-y: auto;">
+                            ${conversation.content}
+                        </div>
+                        <div style="margin-top: 15px; text-align: center;">
+                            <button onclick="conversationManager.restoreConversation('${conversation.id}')" class="btn btn-primary">
+                                🔄 Restaurar esta conversa
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(modal);
+                
+                // Remove modal ao clicar fora
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.remove();
+                    }
+                });
+            }
+
+            restoreConversation(conversationId) {
+                // Esta funcionalidade dependeria da API do chatbot para restaurar o estado
+                this.showNotification('Funcionalidade de restauração em desenvolvimento', 'info');
+            }
+
+            deleteConversation(conversationId) {
+                if (confirm('Tem certeza que deseja excluir esta conversa?')) {
+                    const conversations = this.getConversations();
+                    const filtered = conversations.filter(c => c.id !== conversationId);
+                    this.saveConversations(filtered);
+                    this.loadConversations();
+                    this.showNotification('Conversa excluída com sucesso!', 'success');
+                }
+            }
+
+            clearAllConversations() {
+                if (confirm('Tem certeza que deseja excluir TODAS as conversas? Esta ação não pode ser desfeita.')) {
+                    localStorage.removeItem(this.storageKey);
+                    this.loadConversations();
+                    this.updateStats();
+                    this.showNotification('Todas as conversas foram excluídas!', 'success');
+                }
+            }
+
+            updateStats() {
+                const conversations = this.getConversations();
+                const totalConversations = conversations.length;
+                const lastConversation = conversations.length > 0 ? 
+                    new Date(conversations[0].timestamp).toLocaleString('pt-BR') : 'Nunca';
+                
+                // Calcula tamanho aproximado dos dados
+                const dataSize = JSON.stringify(conversations).length;
+                const sizeInKB = (dataSize / 1024).toFixed(2);
+                
+                document.getElementById('totalConversations').textContent = totalConversations;
+                document.getElementById('lastConversation').textContent = lastConversation;
+                document.getElementById('storageSize').textContent = sizeInKB + ' KB';
+            }
+
+            showNotification(message, type = 'info') {
+                const notification = document.createElement('div');
+                notification.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    padding: 15px 20px;
+                    border-radius: 10px;
+                    color: white;
+                    font-weight: bold;
+                    z-index: 10000;
+                    opacity: 0;
+                    transition: opacity 0.3s ease;
+                    max-width: 300px;
+                `;
+                
+                const colors = {
+                    success: '#4caf50',
+                    error: '#f44336',
+                    info: '#2196f3',
+                    warning: '#ff9800'
+                };
+                
+                notification.style.background = colors[type] || colors.info;
+                notification.textContent = message;
+                
+                document.body.appendChild(notification);
+                
+                // Fade in
+                setTimeout(() => notification.style.opacity = '1', 100);
+                
+                // Fade out e remove
+                setTimeout(() => {
+                    notification.style.opacity = '0';
+                    setTimeout(() => notification.remove(), 300);
+                }, 3000);
+            }
+        }
+
+        // Funções globais
+        function saveCurrentConversation() {
+            conversationManager.saveCurrentConversation();
+        }
+
+        function clearAllConversations() {
+            conversationManager.clearAllConversations();
+        }
+
+        function reloadChatbot() {
+            const loading = document.getElementById('loading');
+            const chatContainer = document.getElementById('mcontext');
+            
+            loading.style.display = 'block';
+            chatContainer.style.opacity = '0.5';
+            
+            // Simula recarregamento
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+        }
+
+        // Inicializa o gerenciador quando a página carrega
+        let conversationManager;
+        
+        window.addEventListener('DOMContentLoaded', () => {
+            conversationManager = new ConversationManager();
+        });
+
+        // Backup adicional para inicialização
+        window.addEventListener('load', () => {
+            if (!conversationManager) {
+                conversationManager = new ConversationManager();
+            }
+        });
+    </script>
+</body>
+</html>
